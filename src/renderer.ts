@@ -90,21 +90,47 @@ export class Renderer {
                 lines: equation.line,
             };
 
-            if (equation.restrictions) {
-                const restriction = equation.restrictions
-                    .map((restriction) =>
-                        `{${restriction}}`
-                            // Escape chars
-                            .replaceAll("{", String.raw`\{`)
-                            .replaceAll("}", String.raw`\}`)
-                            .replaceAll("<=", String.raw`\leq `)
-                            .replaceAll(">=", String.raw`\geq `)
-                            .replaceAll("<", String.raw`\le `)
-                            .replaceAll(">", String.raw`\ge `)
-                    )
-                    .join("");
+            const restr = equation.restrictions;
+            if (restr) {
+                const raw = restr.join(" ");
+                const hasTheta = /\\theta|θ|theta/i.test(raw);
+                const hasT = !hasTheta && /\bt\b/.test(raw);
 
-                expression.latex = `${equation.equation}${restriction}`;
+                let domain: { min: string; max: string } | null = null;
+                if (restr.length >= 2) {
+                    domain = { min: restr[0].trim(), max: restr[1].trim() };
+                } else if (restr.length === 1) {
+                    const m = raw.match(/^(.+?)\s*(?:<|\\le|\\leq)\s*(?:\\theta|θ|t)\s*(?:<|\\le|\\leq)\s*(.+)$/i);
+                    if (m) domain = { min: m[1].trim(), max: m[2].trim() };
+                }
+
+                if (domain && (hasTheta || hasT)) {
+                    expression.latex = equation.equation;
+                    if (hasTheta) {
+                        expression.polarDomain = {
+                            min: domain.min || String.raw`0`,
+                            max: domain.max || String.raw`12 \pi`,
+                        };
+                    } else {
+                        expression.parametricDomain = {
+                            min: domain.min || String.raw`0`,
+                            max: domain.max || String.raw`1`,
+                        };
+                    }
+                } else {
+                    const restriction = restr
+                        .map((r) =>
+                            `{${r}}`
+                                .replaceAll("{", String.raw`\{`)
+                                .replaceAll("}", String.raw`\}`)
+                                .replaceAll("<=", String.raw`\leq `)
+                                .replaceAll(">=", String.raw`\geq `)
+                                .replaceAll("<", String.raw`\le `)
+                                .replaceAll(">", String.raw`\ge `)
+                        )
+                        .join("");
+                    expression.latex = `${equation.equation}${restriction}`;
+                }
             } else {
                 expression.latex = equation.equation;
             }
